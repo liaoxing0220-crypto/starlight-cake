@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Starlight Cake</title>
+  <link rel="stylesheet" href="./surprise.css" />
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div id="letterOverlay">
+    <div class="letter-card" id="letterCard">
+      <h1 class="title-script" id="titleScript">Happy</h1>
+      <div class="title-sub" id="titleSub">BIRTHDAY</div>
+      <div class="recipient-line" id="recipientLine"><em>to</em><span id="recipientName">e</span></div>
+      <div class="subtitle-meta" id="subtitleMeta">19 岁生日快乐 · 今天你是主角</div>
+      <div class="letter-body" id="letterBody"></div>
+      <div class="letter-sign" id="letterSign"></div>
+    </div>
+  </div>
+
+  <div id="controls">
+    <button id="customBtn" class="ctrl-btn" type="button">定制内容</button>
+    <button id="muteBtn" class="ctrl-btn" type="button">🎵 音乐</button>
+    <button id="replayBtn" class="ctrl-btn" type="button">↺ 重播</button>
+  </div>
+
+  <div id="customModal">
+    <div class="modal-box">
+      <h3>定制专属星光蛋糕</h3>
+      <div class="field">
+        <label>对方称呼（如 e）</label>
+        <input id="inName" type="text" maxlength="20" />
+      </div>
+      <div class="field">
+        <label>数字蜡烛（岁数或在一起的天数，如 19 或 520）</label>
+        <input id="inDigits" type="text" maxlength="5" />
+      </div>
+      <div class="field">
+        <label>副标题（如 19 岁生日快乐 · 今天你是主角）</label>
+        <input id="inSubtitle" type="text" maxlength="40" />
+      </div>
+      <div class="field">
+        <label>情书正文（每行一句）</label>
+        <textarea id="inLines" rows="6"></textarea>
+      </div>
+      <div class="field">
+        <label>落款署名（可选，留空则不显示）</label>
+        <input id="inSign" type="text" maxlength="30" />
+      </div>
+      <div class="modal-actions">
+        <button id="cancelCustom" class="btn-secondary" type="button">取消</button>
+        <button id="applyCustom" class="btn-primary" type="button">保存并重播</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      clamp,
+      createCamera,
+      createRenderer,
+      easeInOutCubic,
+      lerp,
+      smoothstep,
+    } from "./engine.js";
+    import { StarlightBackdrop, buildCake } from "./surpriseScene.js";
+    import { createPianoAudio } from "./audio.js";
+
+    const DEFAULT_CFG = {
+      name: "e",
+      digits: "19",
+      subtitle: "19 岁生日快乐 · 今天你是主角",
+      lines: [
+        "亲爱的e",
+        "祝你19岁生日快乐",
+        "希望你永远健康安全",
+        "祝你有良好的睡眠",
+        "前进的勇气",
+        "万事平淡的心境",
+        "时时峥嵘，如春在野",
+      ],
+      sign: "",
+    };
+
+    // 支持 URL 查询参数分享定制版：?name=...&digits=...&subtitle=...&lines=a|b|c&sign=...
+    const params = new URLSearchParams(location.search);
+    const config = {
+      name: params.get("name") || DEFAULT_CFG.name,
+      digits: params.get("digits") || DEFAULT_CFG.digits,
+      subtitle: params.get("subtitle") || DEFAULT_CFG.subtitle,
+      lines: params.get("lines") ? params.get("lines").split("|") : [...DEFAULT_CFG.lines],
+      sign: params.get("sign") || DEFAULT_CFG.sign,
+    };
+
+    const canvas = document.getElementById("scene");
+    const gl = canvas.getContext("webgl2", {
+      antialias: false,
+      powerPreference: "high-performance",
+      alpha: false,
+    });
+    if (!gl) {
+      document.body.innerHTML = "<p style='color:#fff;padding:24px'>当前浏览器不支持 WebGL2。</p>";
+      throw new Error("WebGL2 unavailable");
+    }
+
+    const renderer = createRenderer(gl, { bloomLevels: 7 });
+    const camera = createCamera({ fov: 36, near: 0.05, far: 300 });
+    const backdrop = new StarlightBackdrop(gl, 2026);
+    const audio = createPianoAudio();
+
+    let cake = buildCake(gl, { digits: config.digits, seed: 1126 });
+
+    // DOM 引用与情书逐字显影控制
+    const letterCard = document.getElementById("letterCard");
+    const titleScript = document.getElementById("titleScript");
+    const titleSub = document.getElementById("titleSub");
+    const recipientLine = document.getElementById("recipientLine");
+    const recipientName = document.getElementById("recipientName");
+    const subtitleMeta = document.getElementById("subtitleMeta");
+    const letterBody = document.getElementById("letterBody");
+    const letterSign = document.getElementById("letterSign");
+
+    let lineEls = [];
+    function syncLetterDOM() {
+      recipientName.textContent = config.name;
+      subtitleMeta.textContent = config.subtitle;
+      letterBody.innerHTML = "";
+      lineEls = config.lines.map(() => {
+        const div = document.createElement("div");
+        div.className = "letter-line";
+        letterBody.appendChild(div);
+        return div;
+      });
+      letterSign.textContent = "";
+    }
+    syncLetterDOM();
+
+    // 交互旋转与缩放（未拖动时保持正面微幅摇曳，确保数字蜡烛始终正向可读）
+    let dragActive = false;
+    let manualSpin = false;
+    let lastX = 0;
+    let rotY = 0;
+    let userZoom = 0;
+
+    canvas.addEventListener("pointerdown", (e) => {
+      dragActive = true;
+      manualSpin = true;
+      lastX = e.clientX;
+      audio.start();
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!dragActive) return;
+      const dx = e.clientX - lastX;
+      lastX = e.clientX;
+      rotY += dx * 0.008;
+    });
+    window.addEventListener("pointerup", () => {
+      dragActive = false;
+    });
+    canvas.addEventListener("wheel", (e) => {
+      userZoom = clamp(userZoom + e.deltaY * 0.004, -2.5, 4.5);
+    }, { passive: true });
+
+    // 右下角按钮与定制弹窗
+    const muteBtn = document.getElementById("muteBtn");
+    const replayBtn = document.getElementById("replayBtn");
+    const customBtn = document.getElementById("customBtn");
+    const customModal = document.getElementById("customModal");
+    const inName = document.getElementById("inName");
+    const inDigits = document.getElementById("inDigits");
+    const inSubtitle = document.getElementById("inSubtitle");
+    const inLines = document.getElementById("inLines");
+    const inSign = document.getElementById("inSign");
+
+    let elapsed = 0;
+    let lastTs = performance.now();
+
+    function resetAnimation() {
+      elapsed = 0;
+      rotY = 0;
+      manualSpin = false;
+      letterCard.classList.remove("active");
+      titleScript.classList.remove("show");
+      titleSub.classList.remove("show");
+      recipientLine.classList.remove("show");
+      subtitleMeta.classList.remove("show");
+      for (const el of lineEls) el.textContent = "";
+      letterSign.textContent = "";
+    }
+
+    muteBtn.addEventListener("click", () => {
+      const m = audio.toggleMute();
+      muteBtn.textContent = m ? "🔇 静音" : "🎵 音乐";
+    });
+    replayBtn.addEventListener("click", () => {
+      audio.start();
+      resetAnimation();
+    });
+    customBtn.addEventListener("click", () => {
+      inName.value = config.name;
+      inDigits.value = config.digits;
+      inSubtitle.value = config.subtitle;
+      inLines.value = config.lines.join("\n");
+      inSign.value = config.sign;
+      customModal.classList.add("open");
+    });
+    document.getElementById("cancelCustom").addEventListener("click", () => {
+      customModal.classList.remove("open");
+    });
+    document.getElementById("applyCustom").addEventListener("click", () => {
+      config.name = inName.value.trim() || DEFAULT_CFG.name;
+      config.digits = inDigits.value.trim() || DEFAULT_CFG.digits;
+      config.subtitle = inSubtitle.value.trim() || DEFAULT_CFG.subtitle;
+      const parsedLines = inLines.value
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      config.lines = parsedLines.length ? parsedLines : [...DEFAULT_CFG.lines];
+      config.sign = inSign.value.trim();
+
+      cake = buildCake(gl, { digits: config.digits, seed: 1126 });
+      syncLetterDOM();
+      customModal.classList.remove("open");
+      audio.start();
+      resetAnimation();
+    });
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.floor(window.innerWidth * dpr);
+      const h = Math.floor(window.innerHeight * dpr);
+      canvas.width = w;
+      canvas.height = h;
+      renderer.resize(w, h);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function updateLetterUI(t) {
+      // 10.6s 蛋糕挪向一侧，11.2s 开始显影标题与逐字情书
+      if (t < 11.0) return;
+      letterCard.classList.add("active");
+      if (t >= 11.1) titleScript.classList.add("show");
+      if (t >= 11.35) titleSub.classList.add("show");
+      if (t >= 11.8) recipientLine.classList.add("show");
+      if (t >= 12.2) subtitleMeta.classList.add("show");
+
+      const bodyStart = 12.8;
+      if (t < bodyStart) return;
+
+      const charsPerSec = 6.8;
+      let cursorBudget = Math.floor((t - bodyStart) * charsPerSec);
+      let activeLine = -1;
+
+      for (let i = 0; i < config.lines.length; i++) {
+        const full = config.lines[i];
+        if (cursorBudget <= 0) {
+          lineEls[i].textContent = "";
+        } else if (cursorBudget >= full.length) {
+          lineEls[i].textContent = full;
+          cursorBudget -= full.length + 2; // 行间短暂停顿
+        } else {
+          lineEls[i].innerHTML = `${full.slice(0, cursorBudget)}<span class="typing-spark"></span>`;
+          activeLine = i;
+          cursorBudget = 0;
+        }
+      }
+
+      if (activeLine === -1 && cursorBudget > 0 && config.sign) {
+        if (cursorBudget < config.sign.length) {
+          letterSign.innerHTML = `${config.sign.slice(0, cursorBudget)}<span class="typing-spark"></span>`;
+        } else {
+          letterSign.textContent = config.sign;
+        }
+      }
+    }
+
+    function frame(now) {
+      const dt = Math.min((now - lastTs) / 1000, 0.05);
+      lastTs = now;
+      elapsed += dt;
+
+      if (!dragActive && !manualSpin) {
+        // 默认优雅微幅正面摆动，保证顶部数字蜡烛不会转到背面反向
+        rotY = Math.sin(elapsed * 0.35) * 0.16;
+      }
+
+      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      const isPortrait = aspect <= 1.0 || window.innerWidth <= 780;
+
+      // 10.6s ~ 12.4s 蛋糕平滑移动到左侧（或竖屏上方），腾出文字排版区域
+      const shift = easeInOutCubic((elapsed - 10.4) / 1.7);
+      const cakeOffset = isPortrait
+        ? [0, lerp(0.0, 2.35, shift), 0]
+        : [lerp(0.0, -3.05, shift), 0, 0];
+
+      // 相机距离按屏幕宽高比自动计算，保证手机窄竖屏下整个蕾丝托盘也完整入画
+      const tanHalfFov = Math.tan((camera.fov * Math.PI) / 360);
+      const fitHorizDist = 4.15 / (Math.max(aspect, 0.36) * tanHalfFov);
+      const baseDist = isPortrait ? Math.max(19.0, fitHorizDist) : Math.max(13.8, fitHorizDist * 0.75);
+      const dist = clamp(baseDist + userZoom, 8.5, 32.0);
+      camera.eye[0] = 0;
+      camera.eye[1] = isPortrait ? 6.2 : 4.25;
+      camera.eye[2] = dist;
+      camera.target[0] = 0;
+      camera.target[1] = isPortrait ? 1.15 : 1.95;
+      camera.target[2] = 0;
+      camera.update(canvas.width / Math.max(1, canvas.height));
+
+      updateLetterUI(elapsed);
+
+      renderer.beginScene();
+      backdrop.draw(camera, elapsed);
+      cake.draw(camera, { elapsed, rotY, offset: cakeOffset });
+      renderer.endScene({
+        bloomStrength: 0.78,
+        bloomThreshold: 0.65,
+        exposure: 1.12,
+      });
+
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

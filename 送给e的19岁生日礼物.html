@@ -1,0 +1,2040 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Starlight Cake</title>
+  <style>
+:root {
+  --gold-main: #f3dcaf;
+  --gold-soft: #d7b273;
+  --gold-muted: rgba(226, 198, 150, 0.74);
+  --ivory: #fff6e6;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #050403;
+  color: var(--ivory);
+  font-family: "PingFang SC", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  user-select: none;
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+#scene:active {
+  cursor: grabbing;
+}
+
+/* 响应式情书层：电脑横屏在右侧，手机竖屏在下方 */
+#letterOverlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 6vh 5.5vw;
+  z-index: 4;
+}
+
+.letter-card {
+  width: min(41vw, 490px);
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.85s ease, transform 0.85s ease;
+}
+
+.letter-card.active {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.title-script {
+  font-family: "Snell Roundhand", "Brush Script MT", "Apple Chancery", Georgia, serif;
+  font-style: italic;
+  font-size: clamp(46px, 5.4vw, 76px);
+  line-height: 1.02;
+  color: var(--ivory);
+  text-shadow:
+    0 0 18px rgba(247, 214, 154, 0.55),
+    0 0 42px rgba(215, 165, 92, 0.35);
+  margin: 0;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.9s ease, transform 0.9s ease;
+}
+
+.title-script.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.title-sub {
+  font-family: "Georgia", "Times New Roman", serif;
+  font-size: clamp(13px, 1.35vw, 19px);
+  letter-spacing: 0.44em;
+  color: var(--gold-soft);
+  text-transform: uppercase;
+  margin-top: 2px;
+  margin-left: 4px;
+  opacity: 0;
+  transition: opacity 0.9s ease 0.2s;
+}
+.title-sub.show {
+  opacity: 0.92;
+}
+
+.recipient-line {
+  margin-top: 18px;
+  font-family: "Georgia", "Times New Roman", serif;
+  font-size: clamp(18px, 1.8vw, 25px);
+  color: var(--ivory);
+  opacity: 0;
+  transition: opacity 0.85s ease;
+}
+.recipient-line.show {
+  opacity: 0.96;
+}
+.recipient-line em {
+  font-style: italic;
+  color: var(--gold-soft);
+  margin-right: 6px;
+}
+
+.subtitle-meta {
+  margin-top: 8px;
+  font-size: clamp(12px, 1.05vw, 14px);
+  letter-spacing: 0.16em;
+  color: var(--gold-muted);
+  opacity: 0;
+  transition: opacity 0.85s ease;
+}
+.subtitle-meta.show {
+  opacity: 0.86;
+}
+
+.letter-body {
+  margin-top: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: clamp(14px, 1.32vw, 19px);
+  line-height: 1.55;
+  color: rgba(246, 232, 206, 0.92);
+  text-shadow: 0 0 12px rgba(220, 175, 110, 0.22);
+}
+
+.letter-line {
+  min-height: 1.5em;
+  letter-spacing: 0.04em;
+}
+
+.typing-spark {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 5px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: #fff8e2;
+  box-shadow:
+    0 0 8px 3px rgba(255, 224, 152, 0.9),
+    0 0 18px 6px rgba(245, 185, 95, 0.55);
+  animation: sparkPulse 0.8s infinite alternate;
+}
+
+@keyframes sparkPulse {
+  from { transform: scale(0.85); opacity: 0.78; }
+  to { transform: scale(1.28); opacity: 1; }
+}
+
+.letter-sign {
+  margin-top: 22px;
+  text-align: right;
+  font-size: clamp(14px, 1.3vw, 18px);
+  letter-spacing: 0.08em;
+  color: var(--gold-main);
+}
+.letter-sign:empty {
+  display: none;
+}
+
+/* 手机竖屏自适应：文字落到蛋糕下方居中对齐 */
+@media (max-aspect-ratio: 1 / 1), (max-width: 780px) {
+  #letterOverlay {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0 7vw 5.5vh;
+  }
+  .letter-card {
+    width: 100%;
+    max-width: 460px;
+    text-align: center;
+  }
+  .title-sub {
+    margin-left: 0;
+  }
+  .letter-body {
+    margin-top: 12px;
+    gap: 4px;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .letter-sign {
+    margin-top: 10px;
+    text-align: center;
+  }
+}
+
+/* 极简右下角控制按钮 */
+#controls {
+  position: fixed;
+  right: 16px;
+  bottom: 14px;
+  display: flex;
+  gap: 8px;
+  z-index: 12;
+}
+
+.ctrl-btn {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(243, 220, 175, 0.25);
+  background: rgba(15, 12, 9, 0.48);
+  backdrop-filter: blur(8px);
+  color: var(--gold-main);
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0.42;
+  transition: opacity 0.25s ease, border-color 0.25s ease, transform 0.2s ease;
+}
+.ctrl-btn:hover {
+  opacity: 0.98;
+  border-color: rgba(243, 220, 175, 0.65);
+  transform: translateY(-1px);
+}
+
+/* 定制面板弹窗 */
+#customModal {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 4, 3, 0.72);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+#customModal.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.modal-box {
+  width: min(92vw, 430px);
+  background: rgba(20, 16, 12, 0.94);
+  border: 1px solid rgba(243, 220, 175, 0.35);
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+  color: var(--ivory);
+}
+.modal-box h3 {
+  margin: 0 0 14px;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--gold-main);
+}
+.field {
+  margin-bottom: 11px;
+}
+.field label {
+  display: block;
+  font-size: 12px;
+  color: var(--gold-muted);
+  margin-bottom: 4px;
+}
+.field input,
+.field textarea {
+  width: 100%;
+  background: rgba(255, 245, 225, 0.06);
+  border: 1px solid rgba(243, 220, 175, 0.24);
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: var(--ivory);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.field input:focus,
+.field textarea:focus {
+  border-color: var(--gold-soft);
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+.btn-secondary,
+.btn-primary {
+  padding: 7px 15px;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+  border: 1px solid rgba(243, 220, 175, 0.32);
+}
+.btn-secondary {
+  background: transparent;
+  color: var(--gold-muted);
+}
+.btn-primary {
+  background: linear-gradient(135deg, #e5c384, #c5964e);
+  color: #1b1206;
+  border: none;
+  font-weight: 600;
+}
+
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div id="letterOverlay">
+    <div class="letter-card" id="letterCard">
+      <h1 class="title-script" id="titleScript">Happy</h1>
+      <div class="title-sub" id="titleSub">BIRTHDAY</div>
+      <div class="recipient-line" id="recipientLine"><em>to</em><span id="recipientName">e</span></div>
+      <div class="subtitle-meta" id="subtitleMeta">19 岁生日快乐 · 今天你是主角</div>
+      <div class="letter-body" id="letterBody"></div>
+      <div class="letter-sign" id="letterSign"></div>
+    </div>
+  </div>
+
+  <div id="controls">
+    <button id="customBtn" class="ctrl-btn" type="button">定制内容</button>
+    <button id="muteBtn" class="ctrl-btn" type="button">🎵 音乐</button>
+    <button id="replayBtn" class="ctrl-btn" type="button">↺ 重播</button>
+  </div>
+
+  <div id="customModal">
+    <div class="modal-box">
+      <h3>定制专属星光蛋糕</h3>
+      <div class="field">
+        <label>对方称呼（如 e）</label>
+        <input id="inName" type="text" maxlength="20" />
+      </div>
+      <div class="field">
+        <label>数字蜡烛（岁数或在一起的天数，如 19 或 520）</label>
+        <input id="inDigits" type="text" maxlength="5" />
+      </div>
+      <div class="field">
+        <label>副标题（如 19 岁生日快乐 · 今天你是主角）</label>
+        <input id="inSubtitle" type="text" maxlength="40" />
+      </div>
+      <div class="field">
+        <label>情书正文（每行一句）</label>
+        <textarea id="inLines" rows="6"></textarea>
+      </div>
+      <div class="field">
+        <label>落款署名（可选，留空则不显示）</label>
+        <input id="inSign" type="text" maxlength="30" />
+      </div>
+      <div class="modal-actions">
+        <button id="cancelCustom" class="btn-secondary" type="button">取消</button>
+        <button id="applyCustom" class="btn-primary" type="button">保存并重播</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+(() => {
+"use strict";
+
+// 核心 WebGL2 引擎：HDR 浮点缓冲、7 级 Bloom 泛光、相机与数学工具
+const TAU = Math.PI * 2;
+
+function mulberry32(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = (e0, e1, x) => {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+const easeInOutCubic = (t) => {
+  t = clamp(t, 0, 1);
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+};
+
+const mat4 = {
+  perspective(fovDeg, aspect, near, far, out = new Float32Array(16)) {
+    const f = 1 / Math.tan((fovDeg * Math.PI) / 360);
+    out.fill(0);
+    out[0] = f / Math.max(aspect, 0.001);
+    out[5] = f;
+    out[10] = (far + near) / (near - far);
+    out[11] = -1;
+    out[14] = (2 * far * near) / (near - far);
+    return out;
+  },
+  lookAt(eye, target, up = [0, 1, 0], out = new Float32Array(16)) {
+    let zx = eye[0] - target[0];
+    let zy = eye[1] - target[1];
+    let zz = eye[2] - target[2];
+    let len = Math.hypot(zx, zy, zz) || 1;
+    zx /= len; zy /= len; zz /= len;
+
+    let xx = up[1] * zz - up[2] * zy;
+    let xy = up[2] * zx - up[0] * zz;
+    let xz = up[0] * zy - up[1] * zx;
+    len = Math.hypot(xx, xy, xz) || 1;
+    xx /= len; xy /= len; xz /= len;
+
+    const yx = zy * xz - zz * xy;
+    const yy = zz * xx - zx * xz;
+    const yz = zx * xy - zy * xx;
+
+    out[0] = xx; out[4] = xy; out[8] = xz; out[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+    out[1] = yx; out[5] = yy; out[9] = yz; out[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+    out[2] = zx; out[6] = zy; out[10] = zz; out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+    out[3] = 0; out[7] = 0; out[11] = 0; out[15] = 1;
+    return out;
+  },
+  multiply(a, b, out = new Float32Array(16)) {
+    const res = out === a || out === b ? new Float32Array(16) : out;
+    for (let c = 0; c < 4; c++) {
+      const b0 = b[c * 4], b1 = b[c * 4 + 1], b2 = b[c * 4 + 2], b3 = b[c * 4 + 3];
+      res[c * 4] = a[0] * b0 + a[4] * b1 + a[8] * b2 + a[12] * b3;
+      res[c * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9] * b2 + a[13] * b3;
+      res[c * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+      res[c * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+    }
+    if (res !== out) out.set(res);
+    return out;
+  },
+};
+
+function createProgram(gl, vsSource, fsSource) {
+  const compile = (type, src) => {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, src);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(shader);
+      gl.deleteShader(shader);
+      throw new Error(`Shader 编译失败:\n${log}`);
+    }
+    return shader;
+  };
+  const vs = compile(gl.VERTEX_SHADER, vsSource);
+  const fs = compile(gl.FRAGMENT_SHADER, fsSource);
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    throw new Error(`Program 链接失败:\n${gl.getProgramInfoLog(prog)}`);
+  }
+  const uniforms = {};
+  const count = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < count; i++) {
+    const info = gl.getActiveUniform(prog, i);
+    if (info) uniforms[info.name] = gl.getUniformLocation(prog, info.name);
+  }
+  return { program: prog, uniforms };
+}
+
+function createCamera({ fov = 38, near = 0.05, far = 400 } = {}) {
+  const eye = [0, 3.6, 12.5];
+  const target = [0, 1.8, 0];
+  const up = [0, 1, 0];
+  const view = new Float32Array(16);
+  const proj = new Float32Array(16);
+  const viewProj = new Float32Array(16);
+
+  return {
+    fov,
+    near,
+    far,
+    eye,
+    target,
+    up,
+    view,
+    proj,
+    viewProj,
+    update(aspect) {
+      mat4.perspective(this.fov, aspect, this.near, this.far, proj);
+      mat4.lookAt(this.eye, this.target, this.up, view);
+      mat4.multiply(proj, view, viewProj);
+    },
+  };
+}
+
+function createRenderer(gl, { bloomLevels = 7 } = {}) {
+  const extFloat = gl.getExtension("EXT_color_buffer_float");
+  gl.getExtension("OES_texture_float_linear");
+  const useFloat = Boolean(extFloat);
+
+  const quadVAO = gl.createVertexArray();
+  gl.bindVertexArray(quadVAO);
+  const qb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, qb);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.bindVertexArray(null);
+
+  const quadVS = `#version 300 es
+  layout(location = 0) in vec2 aPos;
+  out vec2 vUv;
+  void main() {
+    vUv = aPos * 0.5 + 0.5;
+    gl_Position = vec4(aPos, 0.0, 1.0);
+  }`;
+
+  const prefilterFS = `#version 300 es
+  precision highp float;
+  in vec2 vUv;
+  uniform sampler2D uTex;
+  uniform vec2 uTexel;
+  uniform float uThreshold;
+  out vec4 fragColor;
+  vec3 softThreshold(vec3 c) {
+    float br = max(c.r, max(c.g, c.b));
+    float knee = uThreshold * 0.55;
+    float soft = br - uThreshold + knee;
+    soft = clamp(soft, 0.0, 2.0 * knee);
+    soft = soft * soft / (4.0 * knee + 1e-4);
+    float contrib = max(soft, br - uThreshold) / max(br, 1e-4);
+    return c * clamp(contrib, 0.0, 1.0);
+  }
+  void main() {
+    vec3 c = texture(uTex, vUv).rgb * 0.4;
+    c += texture(uTex, vUv + vec2(uTexel.x, uTexel.y)).rgb * 0.15;
+    c += texture(uTex, vUv + vec2(-uTexel.x, uTexel.y)).rgb * 0.15;
+    c += texture(uTex, vUv + vec2(uTexel.x, -uTexel.y)).rgb * 0.15;
+    c += texture(uTex, vUv + vec2(-uTexel.x, -uTexel.y)).rgb * 0.15;
+    fragColor = vec4(softThreshold(c), 1.0);
+  }`;
+
+  const downsampleFS = `#version 300 es
+  precision highp float;
+  in vec2 vUv;
+  uniform sampler2D uTex;
+  uniform vec2 uTexel;
+  out vec4 fragColor;
+  void main() {
+    vec3 a = texture(uTex, vUv + uTexel * vec2(-1.0, -1.0)).rgb;
+    vec3 b = texture(uTex, vUv + uTexel * vec2( 1.0, -1.0)).rgb;
+    vec3 c = texture(uTex, vUv + uTexel * vec2(-1.0,  1.0)).rgb;
+    vec3 d = texture(uTex, vUv + uTexel * vec2( 1.0,  1.0)).rgb;
+    vec3 e = texture(uTex, vUv).rgb;
+    vec3 f = texture(uTex, vUv + uTexel * vec2(-2.0,  0.0)).rgb;
+    vec3 g = texture(uTex, vUv + uTexel * vec2( 2.0,  0.0)).rgb;
+    vec3 h = texture(uTex, vUv + uTexel * vec2( 0.0, -2.0)).rgb;
+    vec3 i = texture(uTex, vUv + uTexel * vec2( 0.0,  2.0)).rgb;
+    fragColor = vec4(e * 0.25 + (a + b + c + d) * 0.125 + (f + g + h + i) * 0.0625, 1.0);
+  }`;
+
+  const upsampleFS = `#version 300 es
+  precision highp float;
+  in vec2 vUv;
+  uniform sampler2D uTex;
+  uniform vec2 uTexel;
+  uniform float uWeight;
+  out vec4 fragColor;
+  void main() {
+    vec3 c = texture(uTex, vUv).rgb * 4.0;
+    c += (texture(uTex, vUv + vec2(-uTexel.x, 0.0)).rgb +
+          texture(uTex, vUv + vec2( uTexel.x, 0.0)).rgb +
+          texture(uTex, vUv + vec2(0.0, -uTexel.y)).rgb +
+          texture(uTex, vUv + vec2(0.0,  uTexel.y)).rgb) * 2.0;
+    c += (texture(uTex, vUv + vec2(-uTexel.x, -uTexel.y)).rgb +
+          texture(uTex, vUv + vec2( uTexel.x, -uTexel.y)).rgb +
+          texture(uTex, vUv + vec2(-uTexel.x,  uTexel.y)).rgb +
+          texture(uTex, vUv + vec2( uTexel.x,  uTexel.y)).rgb);
+    fragColor = vec4(c * (1.0 / 16.0) * uWeight, 1.0);
+  }`;
+
+  const compositeFS = `#version 300 es
+  precision highp float;
+  in vec2 vUv;
+  uniform sampler2D uScene;
+  uniform sampler2D uBloom;
+  uniform float uBloomStrength;
+  uniform float uExposure;
+  out vec4 fragColor;
+  vec3 aces(vec3 x) {
+    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+  }
+  void main() {
+    vec3 hdr = texture(uScene, vUv).rgb;
+    vec3 bloom = texture(uBloom, vUv).rgb;
+    vec3 col = hdr + bloom * uBloomStrength;
+    vec2 p = vUv * 2.0 - 1.0;
+    float vig = 1.0 - dot(p * vec2(0.7, 0.85), p * vec2(0.7, 0.85)) * 0.18;
+    col *= clamp(vig, 0.65, 1.0);
+    col = aces(col * uExposure);
+    col = pow(col, vec3(1.0 / 2.2));
+    fragColor = vec4(col, 1.0);
+  }`;
+
+  const prefilterProg = createProgram(gl, quadVS, prefilterFS);
+  const downsampleProg = createProgram(gl, quadVS, downsampleFS);
+  const upsampleProg = createProgram(gl, quadVS, upsampleFS);
+  const compositeProg = createProgram(gl, quadVS, compositeFS);
+
+  let width = 1;
+  let height = 1;
+  let sceneFBO = null;
+  let sceneTex = null;
+  let mips = [];
+
+  function makeTex(w, h) {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      useFloat ? gl.RGBA16F : gl.RGBA8,
+      w,
+      h,
+      0,
+      gl.RGBA,
+      useFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE,
+      null
+    );
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  }
+
+  function resize(w, h) {
+    w = Math.max(2, w | 0);
+    h = Math.max(2, h | 0);
+    if (w === width && h === height && sceneFBO) return;
+    width = w;
+    height = h;
+    if (sceneFBO) gl.deleteFramebuffer(sceneFBO);
+    if (sceneTex) gl.deleteTexture(sceneTex);
+    for (const m of mips) {
+      gl.deleteFramebuffer(m.fbo);
+      gl.deleteTexture(m.tex);
+    }
+    mips = [];
+
+    sceneTex = makeTex(w, h);
+    sceneFBO = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFBO);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTex, 0);
+
+    let mw = w;
+    let mh = h;
+    for (let i = 0; i < bloomLevels; i++) {
+      mw = Math.max(2, (mw / 2) | 0);
+      mh = Math.max(2, (mh / 2) | 0);
+      const tex = makeTex(mw, mh);
+      const fbo = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      mips.push({ w: mw, h: mh, tex, fbo });
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  function beginScene() {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFBO);
+    gl.viewport(0, 0, width, height);
+    gl.clearColor(0.001, 0.0008, 0.0005, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+
+  function endScene({ bloomStrength = 0.65, bloomThreshold = 0.72, exposure = 1.05 } = {}) {
+    gl.disable(gl.DEPTH_TEST);
+    gl.bindVertexArray(quadVAO);
+
+    gl.disable(gl.BLEND);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, mips[0].fbo);
+    gl.viewport(0, 0, mips[0].w, mips[0].h);
+    gl.useProgram(prefilterProg.program);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+    gl.uniform1i(prefilterProg.uniforms.uTex, 0);
+    gl.uniform2f(prefilterProg.uniforms.uTexel, 1 / width, 1 / height);
+    gl.uniform1f(prefilterProg.uniforms.uThreshold, bloomThreshold);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    gl.useProgram(downsampleProg.program);
+    for (let i = 1; i < mips.length; i++) {
+      const prev = mips[i - 1];
+      const curr = mips[i];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, curr.fbo);
+      gl.viewport(0, 0, curr.w, curr.h);
+      gl.bindTexture(gl.TEXTURE_2D, prev.tex);
+      gl.uniform1i(downsampleProg.uniforms.uTex, 0);
+      gl.uniform2f(downsampleProg.uniforms.uTexel, 1 / prev.w, 1 / prev.h);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(upsampleProg.program);
+    for (let i = mips.length - 1; i > 0; i--) {
+      const src = mips[i];
+      const dst = mips[i - 1];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo);
+      gl.viewport(0, 0, dst.w, dst.h);
+      gl.bindTexture(gl.TEXTURE_2D, src.tex);
+      gl.uniform1i(upsampleProg.uniforms.uTex, 0);
+      gl.uniform2f(upsampleProg.uniforms.uTexel, 1 / src.w, 1 / src.h);
+      gl.uniform1f(upsampleProg.uniforms.uWeight, 0.85);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+
+    gl.disable(gl.BLEND);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, width, height);
+    gl.useProgram(compositeProg.program);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+    gl.uniform1i(compositeProg.uniforms.uScene, 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, mips[0].tex);
+    gl.uniform1i(compositeProg.uniforms.uBloom, 1);
+    gl.uniform1f(compositeProg.uniforms.uBloomStrength, bloomStrength);
+    gl.uniform1f(compositeProg.uniforms.uExposure, exposure);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.bindVertexArray(null);
+  }
+
+  return { resize, beginScene, endScene };
+}
+
+// 星光背景、流光彗星轨迹、双层粒子奶油蛋糕（托盘蕾丝/珍珠/贝壳/六齿螺旋挤花/草莓/数字蜡烛）
+
+
+// ---------------------------------------------------------------------------
+// 1. 星光背景：深黑夜空 + 水平香槟金银河星云光带 + 满屏柔和星尘
+// ---------------------------------------------------------------------------
+class StarlightBackdrop {
+  constructor(gl, seed = 2026) {
+    this.gl = gl;
+    const rand = mulberry32(seed);
+
+    this.skyVAO = gl.createVertexArray();
+    gl.bindVertexArray(this.skyVAO);
+    const qb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, qb);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+
+    this.skyProg = createProgram(
+      gl,
+      `#version 300 es
+      layout(location = 0) in vec2 aPos;
+      out vec2 vUv;
+      void main() {
+        vUv = aPos * 0.5 + 0.5;
+        gl_Position = vec4(aPos, 0.0, 1.0);
+      }`,
+      `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      uniform float uTime;
+      out vec4 fragColor;
+
+      float hash(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+
+      float fbm(vec2 p) {
+        float v = 0.0, a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * noise(p);
+          p = p * 2.04 + vec2(1.7, 9.2);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        // 精致细长的香槟金色水平银河光带（深黑底色对比更高级）
+        float dy = vUv.y - 0.65;
+        float band = exp(-dy * dy * 64.0);
+        float wideGlow = exp(-dy * dy * 9.0);
+        float cloud = fbm(vec2(vUv.x * 4.2 + uTime * 0.012, vUv.y * 5.0));
+
+        vec3 base = vec3(0.0005, 0.0004, 0.0003);
+        vec3 amber = vec3(0.022, 0.014, 0.005);
+        vec3 deepGold = vec3(0.008, 0.005, 0.002);
+        vec3 col = base + amber * band * (0.55 + 0.85 * cloud) + deepGold * wideGlow * (0.35 + 0.5 * cloud);
+        fragColor = vec4(col, 1.0);
+      }`
+    );
+
+    // 1600 颗宇宙空间星尘（前 2 秒会有向中心坍缩的光晕感）
+    this.starCount = 1600;
+    const pos = new Float32Array(this.starCount * 3);
+    const meta = new Float32Array(this.starCount * 4);
+    for (let i = 0; i < this.starCount; i++) {
+      const r = 4.5 + rand() * 34.0;
+      const a = rand() * TAU;
+      const y = (rand() - 0.35) * 20.0;
+      pos[i * 3] = Math.cos(a) * r;
+      pos[i * 3 + 1] = y;
+      pos[i * 3 + 2] = Math.sin(a) * r - 4.0;
+      meta[i * 4] = 1.4 + Math.pow(rand(), 3.0) * 6.5;
+      meta[i * 4 + 1] = rand() * TAU;
+      meta[i * 4 + 2] = 0.55 + rand() * 0.65;
+      meta[i * 4 + 3] = rand();
+    }
+
+    this.starVAO = gl.createVertexArray();
+    gl.bindVertexArray(this.starVAO);
+    const pb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, pb);
+    gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+    const mb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, mb);
+    gl.bufferData(gl.ARRAY_BUFFER, meta, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+
+    this.starProg = createProgram(
+      gl,
+      `#version 300 es
+      layout(location = 0) in vec3 aPos;
+      layout(location = 1) in vec4 aMeta;
+      uniform mat4 uViewProj;
+      uniform float uTime;
+      out float vAlpha;
+      out float vWarm;
+      void main() {
+        vec3 p = aPos;
+        p.x += sin(uTime * 0.12 + aMeta.y) * 0.25;
+        p.y += cos(uTime * 0.10 + aMeta.y) * 0.18;
+        gl_Position = uViewProj * vec4(p, 1.0);
+        float tw = 0.55 + 0.45 * sin(uTime * (1.4 + aMeta.w * 2.2) + aMeta.y);
+        vAlpha = tw * aMeta.z;
+        vWarm = aMeta.w;
+        gl_PointSize = clamp((aMeta.x * 16.0) / max(gl_Position.w, 1.0), 1.4, 9.0);
+      }`,
+      `#version 300 es
+      precision highp float;
+      in float vAlpha;
+      in float vWarm;
+      out vec4 fragColor;
+      void main() {
+        vec2 d = gl_PointCoord * 2.0 - 1.0;
+        float r2 = dot(d, d);
+        if (r2 > 1.0) discard;
+        float g = exp(-r2 * 4.0);
+        vec3 col = mix(vec3(0.92, 0.85, 0.72), vec3(1.15, 0.96, 0.65), vWarm);
+        fragColor = vec4(col * g, g * vAlpha);
+      }`
+    );
+  }
+
+  draw(camera, time) {
+    const gl = this.gl;
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(this.skyVAO);
+    gl.useProgram(this.skyProg.program);
+    gl.uniform1f(this.skyProg.uniforms.uTime, time);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    gl.bindVertexArray(this.starVAO);
+    gl.useProgram(this.starProg.program);
+    gl.uniformMatrix4fv(this.starProg.uniforms.uViewProj, false, camera.viewProj);
+    gl.uniform1f(this.starProg.uniforms.uTime, time);
+    gl.drawArrays(gl.POINTS, 0, this.starCount);
+    gl.bindVertexArray(null);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 2. 蛋糕粒子几何生成器（1:1 复刻视频里展示的 surpriseScene.js > buildCake 架构）
+// ---------------------------------------------------------------------------
+const CREAM = [1.0, 0.94, 0.84];
+const GOLD = [1.15, 0.92, 0.56];
+const PLATE_COL = [0.95, 0.90, 0.80];
+const BERRY = [0.92, 0.16, 0.24];
+const BERRY_SEED = [1.05, 0.88, 0.45];
+const LEAF = [0.42, 0.56, 0.34];
+
+function sampleDigitGlyphs(text, rng) {
+  const clean = (text || "25").trim().slice(0, 5) || "25";
+  const w = 520;
+  const h = 220;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d");
+  ctx.clearRect(0, 0, w, h);
+
+  const fontSize = clean.length <= 2 ? 155 : clean.length === 3 ? 128 : 104;
+  ctx.font = `700 ${fontSize}px "Georgia", "Times New Roman", serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(clean, w / 2, h / 2);
+
+  const img = ctx.getImageData(0, 0, w, h).data;
+  const points = [];
+  let minX = w, maxX = 0, minY = h, maxY = 0;
+
+  for (let y = 0; y < h; y += 3) {
+    for (let x = 0; x < w; x += 3) {
+      const a = img[(y * w + x) * 4 + 3];
+      if (a > 75) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        points.push({ x, y, a: a / 255 });
+      }
+    }
+  }
+
+  const heightPx = Math.max(1, maxY - minY);
+  const scale = 0.96 / heightPx;
+  const cx = (minX + maxX) * 0.5;
+
+  // 自动识别每个独立字符顶部的蜡烛芯位置，用来摆放火焰
+  const flameAnchors = [];
+  let inSegment = false;
+  let segMinY = h;
+  let segXSum = 0;
+  let segCount = 0;
+  for (let x = Math.max(0, minX - 2); x <= Math.min(w - 1, maxX + 2); x++) {
+    let colTop = h;
+    for (let y = minY; y <= maxY; y++) {
+      if (img[(y * w + x) * 4 + 3] > 110) {
+        colTop = y;
+        break;
+      }
+    }
+    if (colTop < h) {
+      if (!inSegment) {
+        inSegment = true;
+        segMinY = colTop;
+        segXSum = x;
+        segCount = 1;
+      } else {
+        if (colTop < segMinY) {
+          segMinY = colTop;
+          segXSum = x;
+          segCount = 1;
+        } else if (colTop <= segMinY + 4) {
+          segXSum += x;
+          segCount++;
+        }
+      }
+    } else if (inSegment) {
+      const fx = (segXSum / segCount - cx) * scale;
+      const fy = (maxY - segMinY) * scale;
+      flameAnchors.push([fx, fy]);
+      inSegment = false;
+    }
+  }
+  if (inSegment) {
+    flameAnchors.push([(segXSum / segCount - cx) * scale, (maxY - segMinY) * scale]);
+  }
+
+  const pts = [];
+  for (const p of points) {
+    // 为 3D 数字蜡烛厚度前后各加两层粒子
+    for (const dz of [-0.045, 0, 0.045]) {
+      pts.push({
+        x: (p.x - cx) * scale + (rng() - 0.5) * 0.015,
+        y: (maxY - p.y) * scale + (rng() - 0.5) * 0.015,
+        z: dz + (rng() - 0.5) * 0.025,
+        bright: dz === 0 ? 1.05 : 0.82,
+      });
+    }
+  }
+
+  return { pts, flameAnchors };
+}
+
+function buildCake(gl, { digits = "25", seed = 1126 } = {}) {
+  const rng = mulberry32(seed);
+  const rand = (lo, hi) => lo + rng() * (hi - lo);
+
+  const P = []; // target position (x,y,z)
+  const S = []; // start position (x,y,z)
+  const C = []; // color (r,g,b)
+  const Z = []; // size
+  const D = []; // delay (0..1)
+  const N = []; // normal (nx,ny,nz)
+
+  const TL = {
+    PLATE: [0.00, 0.24],
+    TIER1: [0.16, 0.58],
+    TIER2: [0.50, 0.82],
+    CANDLE: [0.78, 0.96],
+  };
+
+  const wrapA = (a) => ((a % TAU) + TAU) % TAU;
+  const sweepTime = (win, u) => lerp(win[0], win[1], clamp(u, 0, 1));
+  const mul = (c, m) => [c[0] * m, c[1] * m, c[2] * m];
+  const cyl = (a, y, r) => [Math.cos(a) * r, y, Math.sin(a) * r];
+  const out = (a, up = 0) => [Math.cos(a), up, Math.sin(a)];
+
+  // 连续的彗星螺旋飞行曲线（0..1 覆盖 托盘 -> 第一层 -> 第二层 -> 顶部蜡烛）
+  const cometAt = (tNorm) => {
+    const t = clamp(tNorm, 0, 1);
+    if (t < TL.PLATE[1]) {
+      const u = clamp((t - TL.PLATE[0]) / (TL.PLATE[1] - TL.PLATE[0]), 0, 1);
+      const a = u * TAU * 1.25;
+      const r = lerp(0.2, 3.88, smoothstep(0.0, 0.28, u));
+      const y = lerp(1.85, 0.06, smoothstep(0.0, 0.28, u));
+      return [Math.cos(a) * r, y, Math.sin(a) * r];
+    }
+    if (t < TL.TIER1[1]) {
+      const u = clamp((t - TL.TIER1[0]) / (TL.TIER1[1] - TL.TIER1[0]), 0, 1);
+      const a = u * TAU * 2.5 + 1.25 * TAU;
+      const r = lerp(3.4, 2.86, smoothstep(0.0, 0.18, u));
+      const y = lerp(0.08, 1.72, u);
+      return [Math.cos(a) * r, y, Math.sin(a) * r];
+    }
+    if (t < TL.TIER2[1]) {
+      const u = clamp((t - TL.TIER2[0]) / (TL.TIER2[1] - TL.TIER2[0]), 0, 1);
+      const a = u * TAU * 2.0 + 3.75 * TAU;
+      const r = lerp(2.6, 1.88, smoothstep(0.0, 0.22, u));
+      const y = lerp(1.72, 3.04, u);
+      return [Math.cos(a) * r, y, Math.sin(a) * r];
+    }
+    const u = clamp((t - TL.CANDLE[0]) / (1.0 - TL.CANDLE[0]), 0, 1);
+    const a = u * TAU * 1.6 + 5.75 * TAU;
+    const r = lerp(1.65, 0.12, smoothstep(0.0, 0.75, u));
+    const y = lerp(3.05, 4.45, u);
+    return [Math.cos(a) * r, y, Math.sin(a) * r];
+  };
+
+  const randDir = () => {
+    const u = rng() * TAU;
+    const z = rng() * 2 - 1;
+    const r = Math.sqrt(Math.max(0, 1 - z * z));
+    return [Math.cos(u) * r, z, Math.sin(u) * r];
+  };
+
+  const add = (x, y, z, col, size, delay, norm = [0, 1, 0], start = null) => {
+    P.push(x, y, z);
+    C.push(col[0], col[1], col[2]);
+    Z.push(size);
+    D.push(delay);
+    const l = Math.hypot(norm[0], norm[1], norm[2]) || 1;
+    N.push(norm[0] / l, norm[1] / l, norm[2] / l);
+    if (start) {
+      S.push(start[0], start[1], start[2]);
+    } else {
+      // 从彗星掠过这位置时的轨迹点甩出，再微散开一点
+      const cPos = cometAt(delay + 0.025);
+      const j = randDir();
+      const spread = 0.16 + rng() * 0.34;
+      S.push(cPos[0] + j[0] * spread, cPos[1] + j[1] * spread, cPos[2] + j[2] * spread);
+    }
+  };
+
+  // 一颗珍珠：球面上散点，朝上朝前亮一点
+  const bead = (cx, cy, cz, r, cnt, m, delay) => {
+    for (let j = 0; j < cnt; j++) {
+      const v = randDir();
+      const shade = 0.68 + 0.42 * Math.max(0, v[1] * 0.7 + v[2] * 0.5);
+      add(cx + v[0] * r, cy + v[1] * r, cz + v[2] * r, mul(CREAM, m * shade), 0.75 + rng() * 0.5, delay, v);
+    }
+  };
+
+  // 一个小贝壳（裙边用）：沿切线拉长的水滴形鼓包
+  const shell = (ac, R, y, len, w, cnt, m, delay) => {
+    for (let j = 0; j < cnt; j++) {
+      const u = rand(-1, 1);
+      const p = rand(0, Math.PI);
+      const ww = w * Math.sqrt(Math.max(0, 1 - u * u)) * (u < 0 ? 1 : 0.5 + 0.5 * (1 - u));
+      const a = ac + (u * len) / R;
+      const ridge = 0.8 + 0.2 * Math.sin(u * 9 + p * 3);
+      add(
+        ...cyl(a, y + Math.sin(p) * ww, R + Math.cos(p) * ww * 0.85),
+        mul(CREAM, m * ridge),
+        0.72 + rng() * 0.45,
+        delay,
+        out(a, Math.sin(p))
+      );
+    }
+  };
+
+  // 一朵尖顶螺旋挤花（像冰淇淋顶）：一根细「绳」盘着往上绕，表面有六齿花嘴挤出的肋条
+  const swirl = (cx, cy, cz, rb, h, cnt, m, delay) => {
+    const turns = 2.6;
+    for (let j = 0; j < cnt; j++) {
+      const t = 1 - Math.sqrt(rng()); // 底下粗、点多，越往上越细
+      const ang = t * turns * TAU;
+      const rr = rb * Math.pow(1 - t, 0.85);
+      const tube = (0.075 + (1 - 0.7 * t) * rb) * 0.24;
+      const p = rng() * TAU;
+      const ridge = 0.78 + 0.22 * Math.cos(p * 6);
+      const ox = Math.cos(ang) * (rr + Math.cos(p) * tube);
+      const oz = Math.sin(ang) * (rr + Math.cos(p) * tube);
+      const y = cy + t * h + Math.sin(p) * tube * 0.8;
+      add(
+        cx + ox,
+        y,
+        cz + oz,
+        mul(CREAM, m * ridge * (0.8 + 0.25 * t)),
+        0.78 + rng() * 0.48,
+        delay,
+        [Math.cos(ang), 0.65, Math.sin(ang)]
+      );
+    }
+  };
+
+  // 颗粒草莓：圆锥果体 + 浅金籽点 + 顶部小绿叶萼
+  const strawberry = (cx, cy, cz, s, delay) => {
+    for (let j = 0; j < 130; j++) {
+      const t = Math.pow(rng(), 0.68); // 0=底, 1=尖
+      const a = rng() * TAU;
+      const r = s * 0.48 * Math.sin(t * Math.PI * 0.88 + 0.25) * (1 - t * 0.55);
+      const y = cy + t * s * 0.95;
+      const isSeed = rng() < 0.08;
+      add(
+        cx + Math.cos(a) * r,
+        y,
+        cz + Math.sin(a) * r,
+        isSeed ? BERRY_SEED : mul(BERRY, 0.72 + 0.38 * (1 - t * 0.3)),
+        isSeed ? 0.85 : 0.92 + rng() * 0.4,
+        delay,
+        [Math.cos(a), 0.3, Math.sin(a)]
+      );
+    }
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * TAU + 0.3;
+      for (let j = 0; j < 7; j++) {
+        const u = j / 6;
+        add(
+          cx + Math.cos(a) * u * s * 0.36,
+          cy + 0.02 + Math.sin(u * Math.PI) * 0.03,
+          cz + Math.sin(a) * u * s * 0.36,
+          LEAF,
+          0.75,
+          delay
+        );
+      }
+    }
+  };
+
+  // -------------------------------------------------------------------------
+  // 1. 托盘：淡淡底盘、两道细圈、波浪蕾丝花边
+  const PLATE_R = 3.65;
+  const plateD = (a) => sweepTime(TL.PLATE, wrapA(a) / TAU);
+
+  for (let i = 0; i < 3200; i++) {
+    const a = rng() * TAU;
+    const r = Math.sqrt(rand(0.08, 1.0)) * 3.22;
+    add(...cyl(a, rand(-0.015, 0.015), r), mul(PLATE_COL, 0.55 + 0.35 * (r / 3.3)), 0.78, plateD(a));
+  }
+  for (const [r, m] of [[3.28, 1.25], [3.48, 1.15]]) {
+    const cnt = Math.floor(r * 190);
+    for (let i = 0; i < cnt; i++) {
+      const a = (i / cnt) * TAU;
+      add(...cyl(a, rand(-0.01, 0.01), r + rand(-0.015, 0.015)), mul(PLATE_COL, m), 1.05, plateD(a));
+    }
+  }
+  for (let i = 0; i < 3400; i++) {
+    const a = rng() * TAU;
+    const sc = Math.abs(Math.sin(a * 18));
+    const r = PLATE_R - 0.07 + Math.pow(sc, 0.6) * 0.22 + rand(-0.018, 0.018);
+    add(...cyl(a, rand(-0.015, 0.015), r), mul(PLATE_COL, 0.92 + 0.55 * sc), 0.98, plateD(a));
+  }
+
+  // -------------------------------------------------------------------------
+  // 2. 第一层蛋糕（R1 = 2.65, y = 0.04 .. 1.66）
+  // -------------------------------------------------------------------------
+  const R1 = 2.65, Y1_0 = 0.04, Y1_1 = 1.66;
+  const t1Delay = (a, yFrac) => {
+    const base = yFrac * 0.6 + (wrapA(a) / TAU) * 0.4;
+    return sweepTime(TL.TIER1, base);
+  };
+
+  for (let i = 0; i < 5600; i++) {
+    const a = rng() * TAU;
+    const yf = rng();
+    const y = lerp(Y1_0, Y1_1, yf);
+    const r = R1 + rand(-0.03, 0.03);
+    add(...cyl(a, y, r), mul(CREAM, 0.75 + 0.48 * yf + rand(-0.08, 0.14)), 0.95 + rng() * 0.48, t1Delay(a, yf), out(a));
+  }
+  for (let i = 0; i < 2800; i++) {
+    const a = rng() * TAU;
+    const r = Math.sqrt(rng()) * R1;
+    const rim = smoothstep(0.60, 1.0, r / R1);
+    add(...cyl(a, Y1_1 + rand(-0.02, 0.02), r), mul(CREAM, 0.78 + 0.68 * rim), 0.98, t1Delay(a, 0.88));
+  }
+  // 第一层顶边高亮环
+  for (let i = 0; i < 640; i++) {
+    const a = (i / 640) * TAU;
+    add(...cyl(a, Y1_1, R1 + rand(-0.015, 0.015)), mul(GOLD, 1.85), 1.32, t1Delay(a, 0.92), out(a, 0.5));
+  }
+  // 第一层底座珍珠环
+  for (let i = 0; i < 42; i++) {
+    const a = (i / 42) * TAU;
+    bead(...cyl(a, Y1_0 + 0.08, R1 + 0.05), 0.074, 30, 1.55, t1Delay(a, 0.1));
+  }
+  // 8 条波浪垂挂珍珠花边（垂坠在第一层壁面）
+  for (let s = 0; s < 8; s++) {
+    const a0 = (s / 8) * TAU;
+    const a1 = ((s + 1) / 8) * TAU;
+    for (let j = 0; j < 26; j++) {
+      const u = j / 25;
+      const a = lerp(a0, a1, u);
+      const sag = Math.sin(u * Math.PI) * 0.46;
+      const y = Y1_1 - 0.16 - sag;
+      bead(...cyl(a, y, R1 + 0.055), j % 4 === 0 ? 0.056 : 0.034, 20, j % 4 === 0 ? 1.75 : 1.35, t1Delay(a, 0.65));
+    }
+  }
+  // 第一层顶缘贝壳裱花边
+  for (let i = 0; i < 22; i++) {
+    const a = (i / 22) * TAU;
+    shell(a, R1 + 0.02, Y1_1 - 0.02, 0.19, 0.095, 48, 1.65, t1Delay(a, 0.9));
+  }
+  // 第一层平台上的螺旋奶油挤花 + 小草莓
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * TAU + 0.18;
+    const pos = cyl(a, Y1_1 + 0.02, 2.18);
+    swirl(pos[0], pos[1], pos[2], 0.24, 0.34, 180, 1.72, t1Delay(a, 0.95));
+    if (i % 2 === 0) {
+      const sb = cyl(a + Math.PI / 10, Y1_1 + 0.02, 2.20);
+      strawberry(sb[0], sb[1], sb[2], 0.26, t1Delay(a, 0.97));
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 3. 第二层蛋糕（R2 = 1.68, y = 1.66 .. 2.96）
+  // -------------------------------------------------------------------------
+  const R2 = 1.68, Y2_0 = 1.66, Y2_1 = 2.96;
+  const t2Delay = (a, yFrac) => sweepTime(TL.TIER2, yFrac * 0.6 + (wrapA(a) / TAU) * 0.4);
+
+  for (let i = 0; i < 4000; i++) {
+    const a = rng() * TAU;
+    const yf = rng();
+    const y = lerp(Y2_0, Y2_1, yf);
+    const r = R2 + rand(-0.025, 0.025);
+    add(...cyl(a, y, r), mul(CREAM, 0.78 + 0.50 * yf + rand(-0.08, 0.12)), 0.94 + rng() * 0.45, t2Delay(a, yf), out(a));
+  }
+  for (let i = 0; i < 1800; i++) {
+    const a = rng() * TAU;
+    const r = Math.sqrt(rng()) * R2;
+    const rim = smoothstep(0.58, 1.0, r / R2);
+    add(...cyl(a, Y2_1 + rand(-0.015, 0.015), r), mul(CREAM, 0.80 + 0.70 * rim), 0.96, t2Delay(a, 0.88));
+  }
+  for (let i = 0; i < 460; i++) {
+    const a = (i / 460) * TAU;
+    add(...cyl(a, Y2_1, R2 + rand(-0.012, 0.012)), mul(GOLD, 1.88), 1.32, t2Delay(a, 0.92), out(a, 0.5));
+  }
+  for (let i = 0; i < 28; i++) {
+    const a = (i / 28) * TAU;
+    bead(...cyl(a, Y2_0 + 0.07, R2 + 0.045), 0.064, 24, 1.55, t2Delay(a, 0.12));
+  }
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * TAU;
+    shell(a, R2 + 0.02, Y2_1 - 0.02, 0.16, 0.085, 44, 1.68, t2Delay(a, 0.9));
+  }
+  // 第二层顶圈：8 朵螺旋挤花 + 8 颗草莓交替环绕
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU;
+    const pos = cyl(a, Y2_1 + 0.02, 1.26);
+    swirl(pos[0], pos[1], pos[2], 0.21, 0.30, 170, 1.75, t2Delay(a, 0.95));
+    const sb = cyl(a + Math.PI / 8, Y2_1 + 0.02, 1.30);
+    strawberry(sb[0], sb[1], sb[2], 0.25, t2Delay(a, 0.97));
+  }
+
+  // -------------------------------------------------------------------------
+  // 4. 顶部数字蜡烛（根据 digits 动态生成粒子字体与火焰锚点）
+  // -------------------------------------------------------------------------
+  const { pts: digitPts, flameAnchors } = sampleDigitGlyphs(digits, rng);
+  for (const dp of digitPts) {
+    const u = clamp((dp.x + 0.7) / 1.4, 0, 1);
+    const delay = sweepTime(TL.CANDLE, u * 0.75 + rng() * 0.2);
+    add(dp.x, Y2_1 + 0.06 + dp.y, dp.z, mul(GOLD, dp.bright), 0.95 + rng() * 0.35, delay, [0, 0, 1]);
+  }
+
+  // -------------------------------------------------------------------------
+  // 5. 开场聚拢的星尘云（0..2s 向心坍缩成一颗耀眼恒星，2s 之后变成彗星散开背景）
+  // -------------------------------------------------------------------------
+  const ambientDustCount = 900;
+  for (let i = 0; i < ambientDustCount; i++) {
+    const d = randDir();
+    const r0 = 2.5 + rng() * 9.5;
+    const r1 = 3.2 + rng() * 11.0;
+    const a = rng() * TAU;
+    add(
+      Math.cos(a) * r1,
+      rand(-0.5, 6.2),
+      Math.sin(a) * r1,
+      mul(GOLD, 0.55 + rng() * 0.55),
+      0.7 + rng() * 0.8,
+      rng() * 0.85,
+      [0, 1, 0],
+      [d[0] * r0, 1.8 + d[1] * r0 * 0.65, d[2] * r0]
+    );
+  }
+
+  const count = P.length / 3;
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  const addAttr = (loc, arr, size) => {
+    const b = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+  };
+  addAttr(0, P, 3);
+  addAttr(1, S, 3);
+  addAttr(2, C, 3);
+  addAttr(3, Z, 1);
+  addAttr(4, D, 1);
+  addAttr(5, N, 3);
+  gl.bindVertexArray(null);
+
+  const cakeProg = createProgram(
+    gl,
+    `#version 300 es
+    layout(location = 0) in vec3 aTarget;
+    layout(location = 1) in vec3 aStart;
+    layout(location = 2) in vec3 aColor;
+    layout(location = 3) in float aSize;
+    layout(location = 4) in float aDelay;
+    layout(location = 5) in vec3 aNorm;
+
+    uniform mat4 uViewProj;
+    uniform float uBuild;   // 0..1.25 彗星建造进度
+    uniform float uTime;
+    uniform float uRotY;
+    uniform vec3 uOffset;
+    out vec3 vColor;
+    out float vAlpha;
+
+    void main() {
+      float t = clamp((uBuild - aDelay) / 0.16, 0.0, 1.0);
+      float ease = 1.0 - pow(1.0 - t, 3.0);
+      vec3 pos = mix(aStart, aTarget, ease);
+
+      // 旋转与平移偏移（供展示与鼠标交互拖动）
+      float c = cos(uRotY), s = sin(uRotY);
+      pos.xz = mat2(c, -s, s, c) * pos.xz;
+      pos += uOffset;
+
+      // 朝向镜头那一面粒子略微更亮，提升立体轮廓感
+      vec2 rnXZ = mat2(c, -s, s, c) * aNorm.xz;
+      vec3 rotNorm = vec3(rnXZ.x, aNorm.y, rnXZ.y);
+      float frontShade = 0.72 + 0.42 * max(rotNorm.z, 0.0) + 0.22 * max(rotNorm.y, 0.0);
+
+      gl_Position = uViewProj * vec4(pos, 1.0);
+      float inFlight = smoothstep(0.0, 0.15, t) * (1.0 - ease);
+      float tw = 0.85 + 0.15 * sin(uTime * 3.8 + aTarget.x * 5.0 + aTarget.z * 7.0);
+      vColor = aColor * frontShade * (1.0 + inFlight * 1.15);
+      vAlpha = smoothstep(0.0, 0.08, t) * tw;
+      gl_PointSize = clamp((aSize * 32.0 * (1.0 + inFlight * 0.55)) / max(gl_Position.w, 1.0), 1.6, 11.0);
+    }`,
+    `#version 300 es
+    precision highp float;
+    in vec3 vColor;
+    in float vAlpha;
+    out vec4 fragColor;
+    void main() {
+      if (vAlpha <= 0.005) discard;
+      vec2 d = gl_PointCoord * 2.0 - 1.0;
+      float r2 = dot(d, d);
+      if (r2 > 1.0) discard;
+      float g = exp(-r2 * 4.2);
+      fragColor = vec4(vColor * g, g * vAlpha);
+    }`
+  );
+
+  // -------------------------------------------------------------------------
+  // 6. 数字蜡烛顶部摇曳火焰 + 开场聚拢恒星与彗星拖尾
+  // -------------------------------------------------------------------------
+  const flamePositions = new Float32Array(Math.max(1, flameAnchors.length) * 3);
+  flameAnchors.forEach((fa, i) => {
+    flamePositions[i * 3] = fa[0];
+    flamePositions[i * 3 + 1] = Y2_1 + 0.09 + fa[1];
+    flamePositions[i * 3 + 2] = 0;
+  });
+
+  const flameVAO = gl.createVertexArray();
+  gl.bindVertexArray(flameVAO);
+  const fqb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, fqb);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, 0, 0, 1, 0.5, 0, 1, 1, -0.5, 1, 0, 0, 0.5, 1, 1, 0]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 16, 8);
+
+  const fib = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, fib);
+  gl.bufferData(gl.ARRAY_BUFFER, flamePositions, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(2);
+  gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribDivisor(2, 1);
+  gl.bindVertexArray(null);
+
+  const flameProg = createProgram(
+    gl,
+    `#version 300 es
+    layout(location = 0) in vec2 aLocal;
+    layout(location = 1) in vec2 aUv;
+    layout(location = 2) in vec3 aAnchor;
+    uniform mat4 uViewProj;
+    uniform vec3 uCamRight;
+    uniform float uTime;
+    uniform float uRotY;
+    uniform vec3 uOffset;
+    uniform float uAlpha;
+    out vec2 vUv;
+    void main() {
+      float flick = 0.90 + 0.14 * sin(uTime * 13.0 + aAnchor.x * 8.0) + 0.08 * cos(uTime * 21.0);
+      float sway = sin(uTime * 8.0 + aAnchor.x * 5.0) * 0.025 * aLocal.y;
+      vec3 base = aAnchor;
+      float c = cos(uRotY), s = sin(uRotY);
+      base.xz = mat2(c, -s, s, c) * base.xz;
+      base += uOffset;
+      vec3 world = base + uCamRight * (aLocal.x * 0.32 * uAlpha + sway) + vec3(0.0, aLocal.y * 0.56 * flick * uAlpha - 0.03, 0.0);
+      vUv = aUv;
+      gl_Position = uViewProj * vec4(world, 1.0);
+    }`,
+    `#version 300 es
+    precision highp float;
+    in vec2 vUv;
+    uniform float uAlpha;
+    out vec4 fragColor;
+    void main() {
+      vec2 p = vec2((vUv.x - 0.5) * 2.1, (1.0 - vUv.y) * 1.45 - 0.32);
+      float pinch = mix(0.65, 1.65, clamp(p.y * 0.8 + 0.3, 0.0, 1.0));
+      float d = length(vec2(p.x * pinch, p.y * 0.68));
+      float core = exp(-d * d * 24.0);
+      float mid = exp(-d * d * 7.5);
+      float halo = exp(-length(p) * length(p) * 3.0) * 0.52;
+      vec3 col = vec3(2.8, 2.2, 1.35) * core + vec3(1.4, 0.82, 0.34) * mid + vec3(1.0, 0.52, 0.18) * halo;
+      fragColor = vec4(col, clamp(core + mid * 0.8 + halo, 0.0, 1.0) * uAlpha);
+    }`
+  );
+
+  // 彗星流光头部 + 尾迹
+  const TRAIL_LEN = 64;
+  const cometData = new Float32Array(TRAIL_LEN * 4);
+  const cometVAO = gl.createVertexArray();
+  gl.bindVertexArray(cometVAO);
+  const cometVBO = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, cometVBO);
+  gl.bufferData(gl.ARRAY_BUFFER, cometData.byteLength, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+  gl.bindVertexArray(null);
+
+  const cometProg = createProgram(
+    gl,
+    `#version 300 es
+    layout(location = 0) in vec4 aPosSize;
+    uniform mat4 uViewProj;
+    out float vSize;
+    void main() {
+      vSize = aPosSize.w;
+      gl_Position = uViewProj * vec4(aPosSize.xyz, 1.0);
+      gl_PointSize = clamp((210.0 * aPosSize.w) / max(gl_Position.w, 1.0), 2.0, 72.0);
+    }`,
+    `#version 300 es
+    precision highp float;
+    in float vSize;
+    uniform float uAlpha;
+    out vec4 fragColor;
+    void main() {
+      if (vSize <= 0.002) discard;
+      vec2 d = gl_PointCoord * 2.0 - 1.0;
+      float r2 = dot(d, d);
+      if (r2 > 1.0) discard;
+      float core = exp(-r2 * 9.0);
+      float halo = exp(-r2 * 2.2) * 0.55;
+      vec3 col = vec3(2.4, 2.1, 1.65) * core + vec3(1.2, 0.92, 0.52) * halo;
+      fragColor = vec4(col, (core + halo) * uAlpha);
+    }`
+  );
+
+  // 开场向心坍缩粒子（0..2.1s：错落螺旋流向中心恒星）
+  const implCount = 2200;
+  const implSeeds = new Float32Array(implCount * 4);
+  for (let i = 0; i < implCount; i++) {
+    const dir = randDir();
+    const dist = 2.5 + rng() * 11.5;
+    implSeeds[i * 4] = dir[0] * dist;
+    implSeeds[i * 4 + 1] = 1.8 + dir[1] * dist * 0.65;
+    implSeeds[i * 4 + 2] = dir[2] * dist;
+    implSeeds[i * 4 + 3] = rng();
+  }
+  const implVAO = gl.createVertexArray();
+  gl.bindVertexArray(implVAO);
+  const imb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, imb);
+  gl.bufferData(gl.ARRAY_BUFFER, implSeeds, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+  gl.bindVertexArray(null);
+
+  const implProg = createProgram(
+    gl,
+    `#version 300 es
+    layout(location = 0) in vec4 aSeed;
+    uniform mat4 uViewProj;
+    uniform float uImplode; // 0..1 向中心聚拢
+    uniform float uBurst;   // 0..1 炸开消散
+    uniform float uTime;
+    out float vAlpha;
+    void main() {
+      float stagger = clamp((uImplode - aSeed.w * 0.25) / 0.75, 0.0, 1.0);
+      float ease = stagger * stagger * (3.0 - 2.0 * stagger);
+      float ang = (1.0 - ease) * 2.2 * (0.5 + aSeed.w);
+      vec3 start = aSeed.xyz;
+      start.xz = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * start.xz;
+      vec3 core = vec3(0.0, 1.85, 0.0);
+      vec3 p = mix(start, core, ease) + normalize(aSeed.xyz - core + vec3(0.001)) * (uBurst * uBurst * 9.0 * (0.4 + aSeed.w));
+      vAlpha = (1.0 - smoothstep(0.2, 1.0, uBurst)) * (0.68 + 0.32 * sin(uTime * 4.0 + aSeed.w * 20.0));
+      gl_Position = uViewProj * vec4(p, 1.0);
+      gl_PointSize = clamp((36.0 * (0.6 + aSeed.w * 0.8)) / max(gl_Position.w, 1.0), 1.8, 11.0);
+    }`,
+    `#version 300 es
+    precision highp float;
+    in float vAlpha;
+    out vec4 fragColor;
+    void main() {
+      vec2 d = gl_PointCoord * 2.0 - 1.0;
+      float r2 = dot(d, d);
+      if (r2 > 1.0) discard;
+      float g = exp(-r2 * 3.8);
+      fragColor = vec4(vec3(1.15, 0.96, 0.72) * g, g * vAlpha);
+    }`
+  );
+
+  function draw(camera, { elapsed = 0, rotY = 0, offset = [0, 0, 0] } = {}) {
+    gl.disable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+
+    // Phase 1: 0.0 ~ 2.2s 星尘坍缩成明亮恒星光球
+    if (elapsed < 2.8) {
+      const implode = easeInOutCubic(elapsed / 1.9);
+      const burst = smoothstep(1.9, 2.75, elapsed);
+      gl.bindVertexArray(implVAO);
+      gl.useProgram(implProg.program);
+      gl.uniformMatrix4fv(implProg.uniforms.uViewProj, false, camera.viewProj);
+      gl.uniform1f(implProg.uniforms.uImplode, implode);
+      gl.uniform1f(implProg.uniforms.uBurst, burst);
+      gl.uniform1f(implProg.uniforms.uTime, elapsed);
+      gl.drawArrays(gl.POINTS, 0, implCount);
+    }
+
+    // Phase 2: 2.0s ~ 10.6s 彗星画蛋糕（build 0..1.18）
+    const build = clamp((elapsed - 2.0) / 8.4, 0, 1.2);
+    if (build > 0.001) {
+      gl.bindVertexArray(vao);
+      gl.useProgram(cakeProg.program);
+      gl.uniformMatrix4fv(cakeProg.uniforms.uViewProj, false, camera.viewProj);
+      gl.uniform1f(cakeProg.uniforms.uBuild, build);
+      gl.uniform1f(cakeProg.uniforms.uTime, elapsed);
+      gl.uniform1f(cakeProg.uniforms.uRotY, rotY);
+      gl.uniform3fv(cakeProg.uniforms.uOffset, offset);
+      gl.drawArrays(gl.POINTS, 0, count);
+    }
+
+    // 彗星头部 + 光轨
+    const cometFade = elapsed < 1.85
+      ? smoothstep(1.35, 1.9, elapsed)
+      : 1.0 - smoothstep(0.95, 1.12, build);
+    if (cometFade > 0.005) {
+      const cosR = Math.cos(rotY);
+      const sinR = Math.sin(rotY);
+      for (let i = 0; i < TRAIL_LEN; i++) {
+        let p;
+        if (elapsed < 2.0) {
+          p = [0, 1.85, 0];
+        } else {
+          const sampleT = clamp(build - i * 0.0022, 0, 1);
+          p = cometAt(sampleT);
+        }
+        const rx = p[0] * cosR - p[2] * sinR + offset[0];
+        const rz = p[0] * sinR + p[2] * cosR + offset[2];
+        cometData[i * 4] = rx;
+        cometData[i * 4 + 1] = p[1] + offset[1];
+        cometData[i * 4 + 2] = rz;
+        cometData[i * 4 + 3] = i === 0 ? 1.15 : Math.pow(1 - i / TRAIL_LEN, 2.0) * 0.28;
+      }
+      gl.bindVertexArray(cometVAO);
+      gl.bindBuffer(gl.ARRAY_BUFFER, cometVBO);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, cometData);
+      gl.useProgram(cometProg.program);
+      gl.uniformMatrix4fv(cometProg.uniforms.uViewProj, false, camera.viewProj);
+      gl.uniform1f(cometProg.uniforms.uAlpha, cometFade);
+      gl.drawArrays(gl.POINTS, 0, TRAIL_LEN);
+    }
+
+    // Phase 3: 数字蜡烛火焰点亮（9.5s+）
+    const flameAlpha = smoothstep(9.4, 10.4, elapsed);
+    if (flameAlpha > 0.005 && flameAnchors.length > 0) {
+      const camRight = [camera.view[0], camera.view[4], camera.view[8]];
+      gl.bindVertexArray(flameVAO);
+      gl.useProgram(flameProg.program);
+      gl.uniformMatrix4fv(flameProg.uniforms.uViewProj, false, camera.viewProj);
+      gl.uniform3fv(flameProg.uniforms.uCamRight, camRight);
+      gl.uniform1f(flameProg.uniforms.uTime, elapsed);
+      gl.uniform1f(flameProg.uniforms.uRotY, rotY);
+      gl.uniform3fv(flameProg.uniforms.uOffset, offset);
+      gl.uniform1f(flameProg.uniforms.uAlpha, flameAlpha);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, flameAnchors.length);
+    }
+
+    gl.bindVertexArray(null);
+  }
+
+  return { draw, count };
+}
+
+// 轻柔生日钢琴伴奏（Web Audio API 合成，无需外部音频文件）
+function createPianoAudio() {
+  let ctx = null;
+  let master = null;
+  let muted = false;
+  let playing = false;
+  let timerId = null;
+
+  const midiToFreq = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+  // 舒缓温暖版钢琴编曲
+  const SCORE = [
+    [60, 0.0, 0.65, 0.45, 41], [60, 0.65, 0.45, 0.42, null],
+    [62, 1.1, 0.95, 0.50, 48], [60, 2.05, 0.95, 0.48, 53],
+    [65, 3.0, 0.95, 0.54, 41], [64, 3.95, 1.8, 0.48, 48],
+
+    [60, 6.0, 0.65, 0.45, 48], [60, 6.65, 0.45, 0.42, null],
+    [62, 7.1, 0.95, 0.50, 43], [60, 8.05, 0.95, 0.48, 52],
+    [67, 9.0, 0.95, 0.56, 48], [65, 9.95, 1.85, 0.52, 41],
+
+    [60, 12.0, 0.65, 0.46, 41], [60, 12.65, 0.45, 0.44, null],
+    [72, 13.1, 0.95, 0.58, 53], [69, 14.05, 0.95, 0.54, 57],
+    [65, 15.0, 0.95, 0.52, 46], [64, 15.95, 0.95, 0.48, 53],
+    [62, 16.9, 1.65, 0.48, 43],
+
+    [70, 18.8, 0.65, 0.52, 46], [70, 19.45, 0.45, 0.48, null],
+    [69, 19.9, 0.95, 0.55, 41], [65, 20.85, 0.95, 0.50, 48],
+    [67, 21.8, 0.95, 0.54, 48], [65, 22.75, 2.5, 0.56, 41],
+  ];
+
+  function playNote(midi, when, dur, vel) {
+    if (!ctx || !master || muted) return;
+    const freq = midiToFreq(midi);
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    const subGain = ctx.createGain();
+
+    osc1.type = "triangle";
+    osc1.frequency.setValueAtTime(freq, when);
+    osc2.type = "sine";
+    osc2.frequency.setValueAtTime(freq * 2, when);
+    subGain.gain.setValueAtTime(0.16, when);
+
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(Math.min(3400, freq * 5), when);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(420, freq * 1.4), when + dur);
+
+    gain.gain.setValueAtTime(0.0001, when);
+    gain.gain.linearRampToValueAtTime(vel * 0.32, when + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0008, when + dur + 0.85);
+
+    osc1.connect(filter);
+    osc2.connect(subGain);
+    subGain.connect(filter);
+    filter.connect(gain);
+    gain.connect(master);
+
+    osc1.start(when);
+    osc2.start(when);
+    osc1.stop(when + dur + 0.9);
+    osc2.stop(when + dur + 0.9);
+  }
+
+  function scheduleCycle() {
+    if (!playing || !ctx) return;
+    const now = ctx.currentTime + 0.08;
+    const tempo = 0.64;
+    for (const [m, beat, dur, vel, bass] of SCORE) {
+      playNote(m, now + beat * tempo, dur * tempo, vel);
+      if (bass) {
+        playNote(bass, now + beat * tempo, dur * tempo * 1.75, vel * 0.5);
+        playNote(bass + 7, now + (beat + 0.35) * tempo, dur * tempo * 1.2, vel * 0.3);
+      }
+    }
+    timerId = setTimeout(scheduleCycle, 26.2 * tempo * 1000);
+  }
+
+  function start() {
+    try {
+      if (!ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        ctx = new AudioCtx();
+        master = ctx.createGain();
+        master.gain.value = muted ? 0 : 0.7;
+
+        const delay = ctx.createDelay();
+        delay.delayTime.value = 0.36;
+        const fb = ctx.createGain();
+        fb.gain.value = 0.28;
+        const wet = ctx.createGain();
+        wet.gain.value = 0.24;
+
+        master.connect(ctx.destination);
+        master.connect(delay);
+        delay.connect(fb);
+        fb.connect(delay);
+        delay.connect(wet);
+        wet.connect(ctx.destination);
+      }
+      if (ctx.state === "suspended") ctx.resume();
+      if (!playing) {
+        playing = true;
+        scheduleCycle();
+      }
+    } catch {
+      // 忽略自动播放限制
+    }
+  }
+
+  function toggleMute() {
+    muted = !muted;
+    if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : 0.7, ctx.currentTime, 0.05);
+    if (!muted && !playing) start();
+    return muted;
+  }
+
+  return {
+    start,
+    toggleMute,
+    get isMuted() {
+      return muted;
+    },
+  };
+}
+
+const DEFAULT_CFG = {
+      name: "e",
+      digits: "19",
+      subtitle: "19 岁生日快乐 · 今天你是主角",
+      lines: [
+        "亲爱的e",
+        "祝你19岁生日快乐",
+        "希望你永远健康安全",
+        "祝你有良好的睡眠",
+        "前进的勇气",
+        "万事平淡的心境",
+        "时时峥嵘，如春在野",
+      ],
+      sign: "",
+    };
+
+    // 支持 URL 查询参数分享定制版：?name=...&digits=...&subtitle=...&lines=a|b|c&sign=...
+    const params = new URLSearchParams(location.search);
+    const config = {
+      name: params.get("name") || DEFAULT_CFG.name,
+      digits: params.get("digits") || DEFAULT_CFG.digits,
+      subtitle: params.get("subtitle") || DEFAULT_CFG.subtitle,
+      lines: params.get("lines") ? params.get("lines").split("|") : [...DEFAULT_CFG.lines],
+      sign: params.get("sign") || DEFAULT_CFG.sign,
+    };
+
+    const canvas = document.getElementById("scene");
+    const gl = canvas.getContext("webgl2", {
+      antialias: false,
+      powerPreference: "high-performance",
+      alpha: false,
+    });
+    if (!gl) {
+      document.body.innerHTML = "<p style='color:#fff;padding:24px'>当前浏览器不支持 WebGL2。</p>";
+      throw new Error("WebGL2 unavailable");
+    }
+
+    const renderer = createRenderer(gl, { bloomLevels: 7 });
+    const camera = createCamera({ fov: 36, near: 0.05, far: 300 });
+    const backdrop = new StarlightBackdrop(gl, 2026);
+    const audio = createPianoAudio();
+
+    let cake = buildCake(gl, { digits: config.digits, seed: 1126 });
+
+    // DOM 引用与情书逐字显影控制
+    const letterCard = document.getElementById("letterCard");
+    const titleScript = document.getElementById("titleScript");
+    const titleSub = document.getElementById("titleSub");
+    const recipientLine = document.getElementById("recipientLine");
+    const recipientName = document.getElementById("recipientName");
+    const subtitleMeta = document.getElementById("subtitleMeta");
+    const letterBody = document.getElementById("letterBody");
+    const letterSign = document.getElementById("letterSign");
+
+    let lineEls = [];
+    function syncLetterDOM() {
+      recipientName.textContent = config.name;
+      subtitleMeta.textContent = config.subtitle;
+      letterBody.innerHTML = "";
+      lineEls = config.lines.map(() => {
+        const div = document.createElement("div");
+        div.className = "letter-line";
+        letterBody.appendChild(div);
+        return div;
+      });
+      letterSign.textContent = "";
+    }
+    syncLetterDOM();
+
+    // 交互旋转与缩放（未拖动时保持正面微幅摇曳，确保数字蜡烛始终正向可读）
+    let dragActive = false;
+    let manualSpin = false;
+    let lastX = 0;
+    let rotY = 0;
+    let userZoom = 0;
+
+    canvas.addEventListener("pointerdown", (e) => {
+      dragActive = true;
+      manualSpin = true;
+      lastX = e.clientX;
+      audio.start();
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!dragActive) return;
+      const dx = e.clientX - lastX;
+      lastX = e.clientX;
+      rotY += dx * 0.008;
+    });
+    window.addEventListener("pointerup", () => {
+      dragActive = false;
+    });
+    canvas.addEventListener("wheel", (e) => {
+      userZoom = clamp(userZoom + e.deltaY * 0.004, -2.5, 4.5);
+    }, { passive: true });
+
+    // 右下角按钮与定制弹窗
+    const muteBtn = document.getElementById("muteBtn");
+    const replayBtn = document.getElementById("replayBtn");
+    const customBtn = document.getElementById("customBtn");
+    const customModal = document.getElementById("customModal");
+    const inName = document.getElementById("inName");
+    const inDigits = document.getElementById("inDigits");
+    const inSubtitle = document.getElementById("inSubtitle");
+    const inLines = document.getElementById("inLines");
+    const inSign = document.getElementById("inSign");
+
+    let elapsed = 0;
+    let lastTs = performance.now();
+
+    function resetAnimation() {
+      elapsed = 0;
+      rotY = 0;
+      manualSpin = false;
+      letterCard.classList.remove("active");
+      titleScript.classList.remove("show");
+      titleSub.classList.remove("show");
+      recipientLine.classList.remove("show");
+      subtitleMeta.classList.remove("show");
+      for (const el of lineEls) el.textContent = "";
+      letterSign.textContent = "";
+    }
+
+    muteBtn.addEventListener("click", () => {
+      const m = audio.toggleMute();
+      muteBtn.textContent = m ? "🔇 静音" : "🎵 音乐";
+    });
+    replayBtn.addEventListener("click", () => {
+      audio.start();
+      resetAnimation();
+    });
+    customBtn.addEventListener("click", () => {
+      inName.value = config.name;
+      inDigits.value = config.digits;
+      inSubtitle.value = config.subtitle;
+      inLines.value = config.lines.join("\n");
+      inSign.value = config.sign;
+      customModal.classList.add("open");
+    });
+    document.getElementById("cancelCustom").addEventListener("click", () => {
+      customModal.classList.remove("open");
+    });
+    document.getElementById("applyCustom").addEventListener("click", () => {
+      config.name = inName.value.trim() || DEFAULT_CFG.name;
+      config.digits = inDigits.value.trim() || DEFAULT_CFG.digits;
+      config.subtitle = inSubtitle.value.trim() || DEFAULT_CFG.subtitle;
+      const parsedLines = inLines.value
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      config.lines = parsedLines.length ? parsedLines : [...DEFAULT_CFG.lines];
+      config.sign = inSign.value.trim();
+
+      cake = buildCake(gl, { digits: config.digits, seed: 1126 });
+      syncLetterDOM();
+      customModal.classList.remove("open");
+      audio.start();
+      resetAnimation();
+    });
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.floor(window.innerWidth * dpr);
+      const h = Math.floor(window.innerHeight * dpr);
+      canvas.width = w;
+      canvas.height = h;
+      renderer.resize(w, h);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function updateLetterUI(t) {
+      // 10.6s 蛋糕挪向一侧，11.2s 开始显影标题与逐字情书
+      if (t < 11.0) return;
+      letterCard.classList.add("active");
+      if (t >= 11.1) titleScript.classList.add("show");
+      if (t >= 11.35) titleSub.classList.add("show");
+      if (t >= 11.8) recipientLine.classList.add("show");
+      if (t >= 12.2) subtitleMeta.classList.add("show");
+
+      const bodyStart = 12.8;
+      if (t < bodyStart) return;
+
+      const charsPerSec = 6.8;
+      let cursorBudget = Math.floor((t - bodyStart) * charsPerSec);
+      let activeLine = -1;
+
+      for (let i = 0; i < config.lines.length; i++) {
+        const full = config.lines[i];
+        if (cursorBudget <= 0) {
+          lineEls[i].textContent = "";
+        } else if (cursorBudget >= full.length) {
+          lineEls[i].textContent = full;
+          cursorBudget -= full.length + 2; // 行间短暂停顿
+        } else {
+          lineEls[i].innerHTML = `${full.slice(0, cursorBudget)}<span class="typing-spark"></span>`;
+          activeLine = i;
+          cursorBudget = 0;
+        }
+      }
+
+      if (activeLine === -1 && cursorBudget > 0 && config.sign) {
+        if (cursorBudget < config.sign.length) {
+          letterSign.innerHTML = `${config.sign.slice(0, cursorBudget)}<span class="typing-spark"></span>`;
+        } else {
+          letterSign.textContent = config.sign;
+        }
+      }
+    }
+
+    function frame(now) {
+      const dt = Math.min((now - lastTs) / 1000, 0.05);
+      lastTs = now;
+      elapsed += dt;
+
+      if (!dragActive && !manualSpin) {
+        // 默认优雅微幅正面摆动，保证顶部数字蜡烛不会转到背面反向
+        rotY = Math.sin(elapsed * 0.35) * 0.16;
+      }
+
+      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      const isPortrait = aspect <= 1.0 || window.innerWidth <= 780;
+
+      // 10.6s ~ 12.4s 蛋糕平滑移动到左侧（或竖屏上方），腾出文字排版区域
+      const shift = easeInOutCubic((elapsed - 10.4) / 1.7);
+      const cakeOffset = isPortrait
+        ? [0, lerp(0.0, 2.35, shift), 0]
+        : [lerp(0.0, -3.05, shift), 0, 0];
+
+      // 相机距离按屏幕宽高比自动计算，保证手机窄竖屏下整个蕾丝托盘也完整入画
+      const tanHalfFov = Math.tan((camera.fov * Math.PI) / 360);
+      const fitHorizDist = 4.15 / (Math.max(aspect, 0.36) * tanHalfFov);
+      const baseDist = isPortrait ? Math.max(19.0, fitHorizDist) : Math.max(13.8, fitHorizDist * 0.75);
+      const dist = clamp(baseDist + userZoom, 8.5, 32.0);
+      camera.eye[0] = 0;
+      camera.eye[1] = isPortrait ? 6.2 : 4.25;
+      camera.eye[2] = dist;
+      camera.target[0] = 0;
+      camera.target[1] = isPortrait ? 1.15 : 1.95;
+      camera.target[2] = 0;
+      camera.update(canvas.width / Math.max(1, canvas.height));
+
+      updateLetterUI(elapsed);
+
+      renderer.beginScene();
+      backdrop.draw(camera, elapsed);
+      cake.draw(camera, { elapsed, rotY, offset: cakeOffset });
+      renderer.endScene({
+        bloomStrength: 0.78,
+        bloomThreshold: 0.65,
+        exposure: 1.12,
+      });
+
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

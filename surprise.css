@@ -1,0 +1,308 @@
+:root {
+  --gold-main: #f3dcaf;
+  --gold-soft: #d7b273;
+  --gold-muted: rgba(226, 198, 150, 0.74);
+  --ivory: #fff6e6;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #050403;
+  color: var(--ivory);
+  font-family: "PingFang SC", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  user-select: none;
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+#scene:active {
+  cursor: grabbing;
+}
+
+/* 响应式情书层：电脑横屏在右侧，手机竖屏在下方 */
+#letterOverlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 6vh 5.5vw;
+  z-index: 4;
+}
+
+.letter-card {
+  width: min(41vw, 490px);
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.85s ease, transform 0.85s ease;
+}
+
+.letter-card.active {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.title-script {
+  font-family: "Snell Roundhand", "Brush Script MT", "Apple Chancery", Georgia, serif;
+  font-style: italic;
+  font-size: clamp(46px, 5.4vw, 76px);
+  line-height: 1.02;
+  color: var(--ivory);
+  text-shadow:
+    0 0 18px rgba(247, 214, 154, 0.55),
+    0 0 42px rgba(215, 165, 92, 0.35);
+  margin: 0;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.9s ease, transform 0.9s ease;
+}
+
+.title-script.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.title-sub {
+  font-family: "Georgia", "Times New Roman", serif;
+  font-size: clamp(13px, 1.35vw, 19px);
+  letter-spacing: 0.44em;
+  color: var(--gold-soft);
+  text-transform: uppercase;
+  margin-top: 2px;
+  margin-left: 4px;
+  opacity: 0;
+  transition: opacity 0.9s ease 0.2s;
+}
+.title-sub.show {
+  opacity: 0.92;
+}
+
+.recipient-line {
+  margin-top: 18px;
+  font-family: "Georgia", "Times New Roman", serif;
+  font-size: clamp(18px, 1.8vw, 25px);
+  color: var(--ivory);
+  opacity: 0;
+  transition: opacity 0.85s ease;
+}
+.recipient-line.show {
+  opacity: 0.96;
+}
+.recipient-line em {
+  font-style: italic;
+  color: var(--gold-soft);
+  margin-right: 6px;
+}
+
+.subtitle-meta {
+  margin-top: 8px;
+  font-size: clamp(12px, 1.05vw, 14px);
+  letter-spacing: 0.16em;
+  color: var(--gold-muted);
+  opacity: 0;
+  transition: opacity 0.85s ease;
+}
+.subtitle-meta.show {
+  opacity: 0.86;
+}
+
+.letter-body {
+  margin-top: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: clamp(14px, 1.32vw, 19px);
+  line-height: 1.55;
+  color: rgba(246, 232, 206, 0.92);
+  text-shadow: 0 0 12px rgba(220, 175, 110, 0.22);
+}
+
+.letter-line {
+  min-height: 1.5em;
+  letter-spacing: 0.04em;
+}
+
+.typing-spark {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 5px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: #fff8e2;
+  box-shadow:
+    0 0 8px 3px rgba(255, 224, 152, 0.9),
+    0 0 18px 6px rgba(245, 185, 95, 0.55);
+  animation: sparkPulse 0.8s infinite alternate;
+}
+
+@keyframes sparkPulse {
+  from { transform: scale(0.85); opacity: 0.78; }
+  to { transform: scale(1.28); opacity: 1; }
+}
+
+.letter-sign {
+  margin-top: 22px;
+  text-align: right;
+  font-size: clamp(14px, 1.3vw, 18px);
+  letter-spacing: 0.08em;
+  color: var(--gold-main);
+}
+.letter-sign:empty {
+  display: none;
+}
+
+/* 手机竖屏自适应：文字落到蛋糕下方居中对齐 */
+@media (max-aspect-ratio: 1 / 1), (max-width: 780px) {
+  #letterOverlay {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0 7vw 5.5vh;
+  }
+  .letter-card {
+    width: 100%;
+    max-width: 460px;
+    text-align: center;
+  }
+  .title-sub {
+    margin-left: 0;
+  }
+  .letter-body {
+    margin-top: 12px;
+    gap: 4px;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .letter-sign {
+    margin-top: 10px;
+    text-align: center;
+  }
+}
+
+/* 极简右下角控制按钮 */
+#controls {
+  position: fixed;
+  right: 16px;
+  bottom: 14px;
+  display: flex;
+  gap: 8px;
+  z-index: 12;
+}
+
+.ctrl-btn {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(243, 220, 175, 0.25);
+  background: rgba(15, 12, 9, 0.48);
+  backdrop-filter: blur(8px);
+  color: var(--gold-main);
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0.42;
+  transition: opacity 0.25s ease, border-color 0.25s ease, transform 0.2s ease;
+}
+.ctrl-btn:hover {
+  opacity: 0.98;
+  border-color: rgba(243, 220, 175, 0.65);
+  transform: translateY(-1px);
+}
+
+/* 定制面板弹窗 */
+#customModal {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 4, 3, 0.72);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+#customModal.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.modal-box {
+  width: min(92vw, 430px);
+  background: rgba(20, 16, 12, 0.94);
+  border: 1px solid rgba(243, 220, 175, 0.35);
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+  color: var(--ivory);
+}
+.modal-box h3 {
+  margin: 0 0 14px;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--gold-main);
+}
+.field {
+  margin-bottom: 11px;
+}
+.field label {
+  display: block;
+  font-size: 12px;
+  color: var(--gold-muted);
+  margin-bottom: 4px;
+}
+.field input,
+.field textarea {
+  width: 100%;
+  background: rgba(255, 245, 225, 0.06);
+  border: 1px solid rgba(243, 220, 175, 0.24);
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: var(--ivory);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.field input:focus,
+.field textarea:focus {
+  border-color: var(--gold-soft);
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+.btn-secondary,
+.btn-primary {
+  padding: 7px 15px;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+  border: 1px solid rgba(243, 220, 175, 0.32);
+}
+.btn-secondary {
+  background: transparent;
+  color: var(--gold-muted);
+}
+.btn-primary {
+  background: linear-gradient(135deg, #e5c384, #c5964e);
+  color: #1b1206;
+  border: none;
+  font-weight: 600;
+}
